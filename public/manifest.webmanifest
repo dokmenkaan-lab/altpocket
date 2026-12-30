@@ -1,0 +1,25 @@
+{
+  "name": "AltPocket",
+  "short_name": "AltPocket",
+  "description": "PC'siz iPhone WebClip mağazası, AltStore kaynak okuyucu ve OTA kurulum araçları",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1116",
+  "theme_color": "#008084",
+  "icons": [
+    {
+      "src": "/api/icon.png?letter=AP&bg=008084&size=192",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/api/icon.png?letter=AP&bg=008084&size=512",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var savedScheme = localStorage.getItem('color-scheme');
+        if (savedScheme === 'light' || savedScheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+        }
+      } catch (e) {}
+    </script>
+    <title>AltPocket — PC'siz iPhone Uygulama Mağazası</title>
+    <meta
+      name="description"
+      content="AltStore tarzı hibrit web mağazası: PC olmadan iPhone Ana Ekranına WebClip ve PWA kurulumu, AltStore kaynak okuyucu ve OTA IPA araçları."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AltPocket" />
+    <meta name="theme-color" content="#008084" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/api/icon.png?letter=AP&bg=008084&size=180" />
+    <link rel="icon" type="image/png" href="/api/icon.png?letter=AP&bg=008084&size=192" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
