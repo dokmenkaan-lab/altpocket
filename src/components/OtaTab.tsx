@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
   FileArchive,
+  FileCheck2,
   KeyRound,
   Link2,
   ShieldCheck,
   Smartphone,
   Trash2,
+  Wifi,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
@@ -15,6 +21,7 @@ import type {
   IpaInspectionResult,
   OtaManifestRecord,
   OtaPrefill,
+  PairingInspectionResult,
 } from '../types';
 
 interface OtaTabProps {
@@ -25,9 +32,15 @@ interface OtaTabProps {
   onCreateManifest: (payload: OtaPrefill) => Promise<{ itmsUrl: string; manifestUrl: string } | null>;
   onDeleteManifest: (id: string) => Promise<void>;
   onGoToBrowse: () => void;
+  onGoToSources?: () => void;
+  onNotify?: (msg: string) => void;
 }
 
-type OtaSubTab = 'manifest' | 'inspect-ipa' | 'inspect-cert';
+type OtaSubTab = 'pairing' | 'manifest' | 'inspect-ipa' | 'inspect-cert';
+type WizardMode = 'fresh' | 'installed';
+
+const SIBOOT_INSTALL_CMD =
+  'curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh';
 
 function formatDate(iso: string): string {
   if (!iso) return '—';
@@ -41,6 +54,18 @@ function formatDate(iso: string): string {
   }
 }
 
+function triggerTextDownload(content: string, filename: string, mime = 'application/octet-stream') {
+  const blob = new Blob([content], { type: mime });
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}
+
 export function OtaTab({
   user,
   manifests,
@@ -49,8 +74,18 @@ export function OtaTab({
   onCreateManifest,
   onDeleteManifest,
   onGoToBrowse,
+  onGoToSources,
+  onNotify,
 }: OtaTabProps) {
-  const [subTab, setSubTab] = useState<OtaSubTab>('manifest');
+  const [subTab, setSubTab] = useState<OtaSubTab>('pairing');
+  const [wizardMode, setWizardMode] = useState<WizardMode>('fresh');
+  const [copiedKey, setCopiedKey] = useState('');
+
+  // Pairing File state
+  const [pairingFile, setPairingFile] = useState<File | null>(null);
+  const [pairingLoading, setPairingLoading] = useState(false);
+  const [pairingError, setPairingError] = useState('');
+  const [pairingResult, setPairingResult] = useState<PairingInspectionResult | null>(null);
 
   // Manifest form state
   const [title, setTitle] = useState('');
@@ -86,6 +121,40 @@ export function OtaTab({
       onClearPrefill();
     }
   }, [prefill, onClearPrefill]);
+
+  const handleCopy = async (text: string, key: string, successLabel: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      onNotify?.(successLabel);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? '' : prev));
+      }, 2200);
+    } catch {
+      onNotify?.('Kopyalama desteklenmedi; metni seçip kopyalayabilirsin.');
+    }
+  };
+
+  const handleInspectPairing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pairingFile) return;
+    setPairingError('');
+    setPairingResult(null);
+    setPairingLoading(true);
+    try {
+      const fd = new FormData();
+      fd.append('pairing', pairingFile);
+      const resp = await fetch('/api/pairing/inspect', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Pairing dosyası doğrulanamadı.');
+      setPairingResult(data as PairingInspectionResult);
+      onNotify?.('Pairing dosyası doğrulandı ve dışa aktarmaya hazır.');
+    } catch (err) {
+      setPairingError(err instanceof Error ? err.message : 'Pairing dosyası analiz hatası.');
+    } finally {
+      setPairingLoading(false);
+    }
+  };
 
   const handleManifestSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -149,42 +218,28 @@ export function OtaTab({
     }
   };
 
+  const recordTypeLabel = (rt: PairingInspectionResult['recordType']) => {
+    if (rt === 'combined') return 'Lockdown + RemotePairing (Çift Kayıt)';
+    if (rt === 'lockdown') return 'Lockdown (VPNsiz Doğrudan Bağlantı)';
+    return 'RemotePairing (WireGuard Loopback)';
+  };
+
   return (
     <div className="stack">
-      <div className="notice warn">
-        <AlertTriangle size={19} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-        <div>
-          <strong>Şu an sertifikan yoksa bu ekran yine de hazır:</strong> İmzalı bir{' '}
-          <code>.ipa</code> bağlantısı veya ileride edineceğin <code>.p12</code> +{' '}
-          <code>.mobileprovision</code> sertifikasıyla doğrudan Safari üzerinden (PC&apos;siz){' '}
-          <code>itms-services://</code> OTA kurulum bağlantısı oluşturabilir, <code>.ipa</code>{' '}
-          ve sertifika dosyalarını hemen şimdi inceleyebilirsin. Sertifikasız hemen kurulum için{' '}
-          <button
-            type="button"
-            onClick={onGoToBrowse}
-            style={{
-              border: 0,
-              background: 'none',
-              padding: 0,
-              color: 'var(--brand)',
-              fontWeight: 800,
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            }}
-          >
-            Keşfet (WebClip)
-          </button>{' '}
-          sekmesini kullanabilirsin.
-        </div>
-      </div>
-
-      <div className="segmented" role="group" aria-label="OTA Araçları">
+      <div className="segmented" role="group" aria-label="Pairing ve IPA Araçları" style={{ overflowX: 'auto' }}>
+        <button
+          type="button"
+          aria-pressed={subTab === 'pairing'}
+          onClick={() => setSubTab('pairing')}
+        >
+          Pairing Kurulum
+        </button>
         <button
           type="button"
           aria-pressed={subTab === 'manifest'}
           onClick={() => setSubTab('manifest')}
         >
-          OTA Kurulum Linki
+          OTA Linki
         </button>
         <button
           type="button"
@@ -198,12 +253,372 @@ export function OtaTab({
           aria-pressed={subTab === 'inspect-cert'}
           onClick={() => setSubTab('inspect-cert')}
         >
-          Sertifika Kontrol
+          Sertifika
         </button>
       </div>
 
+      {subTab === 'pairing' && (
+        <div className="stack">
+          <div className="notice info">
+            <ShieldCheck size={19} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>Gizlilik Garantisi (Yalnızca Bellek İçi):</strong> Seçtiğin{' '}
+              <code>.mobiledevicepairing</code> / <code>.plist</code> / <code>.zip</code> dosyası
+              yalnızca anlık doğrulama için RAM&apos;de okunur; sunucuya, diske veya veritabanına
+              asla kaydedilmez.
+            </div>
+          </div>
+
+          {/* 1. Pairing File Validator & Normalizer */}
+          <section className="card stack">
+            <div>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.08rem' }}>
+                Pairing Dosyasını Doğrula &amp; Hazırla
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--muted)' }}>
+                iLoader, idevice_pair, jitterbugpair veya SideStore&apos;dan aldığın pairing dosyasını
+                (veya <code>.zip</code> paketini) seç; Lockdown ve Ed25519 RemotePairing anahtarlarını
+                doğrulayıp tüm iOS araçlarına hazır hale getirelim.
+              </p>
+            </div>
+
+            <form className="form-stack" onSubmit={handleInspectPairing}>
+              <div className="field">
+                <label htmlFor="pairing-file">
+                  Pairing Dosyası Seç (.mobiledevicepairing / .plist / .xml / .zip)
+                </label>
+                <input
+                  id="pairing-file"
+                  type="file"
+                  accept=".mobiledevicepairing,.plist,.xml,.zip,application/octet-stream,application/zip"
+                  onChange={(e) => setPairingFile(e.target.files?.[0] || null)}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!pairingFile || pairingLoading}
+              >
+                <FileCheck2 size={16} aria-hidden="true" />
+                {pairingLoading ? 'Doğrulanıyor...' : 'Pairing Dosyasını Doğrula'}
+              </button>
+            </form>
+
+            {pairingError && (
+              <div className="notice danger" role="alert">
+                {pairingError}
+              </div>
+            )}
+
+            {pairingResult && (
+              <div className="stack">
+                <div className="badge-row">
+                  <span className="pill-tag success">
+                    <CheckCircle2 size={12} aria-hidden="true" />
+                    {recordTypeLabel(pairingResult.recordType)}
+                  </span>
+                  {pairingResult.extractedFromZip && (
+                    <span className="pill-tag brand">ZIP&apos;ten Çıkarıldı</span>
+                  )}
+                  <span className="pill-tag">
+                    {pairingResult.sourceFormat === 'binary-plist' ? 'Binary Plist' : 'XML Plist'}
+                  </span>
+                  {pairingResult.ed25519Verified && (
+                    <span className="pill-tag success">Ed25519 Doğrulandı</span>
+                  )}
+                  {pairingResult.hasLockdown && pairingResult.hostCertExpired !== null && (
+                    <span
+                      className={`pill-tag ${pairingResult.hostCertExpired ? 'danger' : 'success'}`}
+                    >
+                      {pairingResult.hostCertExpired ? 'X.509 Süresi Dolmuş' : 'X.509 Geçerli'}
+                    </span>
+                  )}
+                </div>
+
+                <div className={`notice ${pairingResult.supportsDirectNoVpn ? 'success' : 'warn'}`}>
+                  <Wifi size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div>
+                    {pairingResult.supportsDirectNoVpn ? (
+                      <>
+                        <strong>Harika — VPN&apos;siz Doğrudan Bağlantı Destekleniyor:</strong> Bu
+                        dosyada <code>Lockdown</code> kaydı bulunduğu için <strong>siboot</strong> ve{' '}
+                        <strong>SideInstaller</strong>, WireGuard açmadan doğrudan Wi-Fi veya Kişisel
+                        Erişim Noktası (Hotspot) üzerinden iPhone&apos;una bağlanabilir.
+                      </>
+                    ) : (
+                      <>
+                        <strong>WireGuard Loopback Gerekli:</strong> Bu dosya yalnızca{' '}
+                        <code>RemotePairing</code> kaydı içeriyor. Aşağıdan resmi{' '}
+                        <strong>Loopback.conf</strong> dosyasını indirip ücretsiz WireGuard
+                        uygulamasına ekleyerek Wi-Fi üzerinden bağlanabilirsin.
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="kv-grid">
+                  <div className="kv-item">
+                    <div className="kv-label">Kayıt Türü</div>
+                    <div className="kv-value">{pairingResult.recordType}</div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-label">UDID</div>
+                    <div className="kv-value" style={{ fontSize: '0.78rem' }}>
+                      {pairingResult.udid || '—'}
+                    </div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-label">Host ID / Identifier</div>
+                    <div className="kv-value" style={{ fontSize: '0.76rem' }}>
+                      {pairingResult.hostId || pairingResult.remoteIdentifier || '—'}
+                    </div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-label">Bağlantı Modu</div>
+                    <div className="kv-value">
+                      {pairingResult.supportsDirectNoVpn
+                        ? "Doğrudan (VPN'siz) + Loopback"
+                        : 'WireGuard Loopback'}
+                    </div>
+                  </div>
+                  {pairingResult.hostCertNotAfter && (
+                    <div className="kv-item">
+                      <div className="kv-label">Host Sertifika Bitişi</div>
+                      <div className="kv-value">{formatDate(pairingResult.hostCertNotAfter)}</div>
+                    </div>
+                  )}
+                  {pairingResult.wifiMac && (
+                    <div className="kv-item">
+                      <div className="kv-label">Wi-Fi MAC</div>
+                      <div className="kv-value">{pairingResult.wifiMac}</div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>Uyumlu Uygulamalar</h3>
+                  <div className="compat-grid">
+                    {pairingResult.compatibleApps.map((item) => (
+                      <div key={item.name} className="compat-item">
+                        <div className="compat-item-title">
+                          <CheckCircle2
+                            size={14}
+                            aria-hidden="true"
+                            style={{ color: item.supported ? 'var(--success)' : 'var(--muted)' }}
+                          />
+                          <span>{item.name}</span>
+                        </div>
+                        <div className="compat-item-note">{item.note}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>Tek Tıkla Aktar &amp; İndir</h3>
+                  <div className="hero-actions">
+                    <a
+                      className="btn btn-primary"
+                      href={`sideinstaller://pairingFile?data=${encodeURIComponent(pairingResult.normalizedBase64)}`}
+                    >
+                      <Smartphone size={16} aria-hidden="true" />
+                      SideInstaller&apos;a Tek Tıkla Aktar
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-soft"
+                      onClick={() => {
+                        triggerTextDownload(
+                          pairingResult.normalizedXmlPlist,
+                          'ALTPairingFile.mobiledevicepairing',
+                          'application/x-apple-aspen-config'
+                        );
+                        onNotify?.('ALTPairingFile.mobiledevicepairing indirildi.');
+                      }}
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      ALTPairingFile.mobiledevicepairing
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        triggerTextDownload(
+                          pairingResult.normalizedXmlPlist,
+                          'pairingFile.plist',
+                          'application/xml'
+                        );
+                        onNotify?.('pairingFile.plist indirildi.');
+                      }}
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      pairingFile.plist
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 2. PC-less Bootstrap Wizard */}
+          <section className="card stack">
+            <div>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.08rem' }}>
+                PC&apos;siz Kurulum Sihirbazı (Ücretsiz Apple ID ile)
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--muted)' }}>
+                Pairing dosyan hazır olduğuna göre iPhone&apos;unun durumuna uygun yolu seç:
+              </p>
+            </div>
+
+            <div className="segmented" role="group" aria-label="Kurulum durumu">
+              <button
+                type="button"
+                aria-pressed={wizardMode === 'fresh'}
+                onClick={() => setWizardMode('fresh')}
+              >
+                İlk Kurulum (Sıfırdan)
+              </button>
+              <button
+                type="button"
+                aria-pressed={wizardMode === 'installed'}
+                onClick={() => setWizardMode('installed')}
+              >
+                SideStore / SideInstaller Kurulu
+              </button>
+            </div>
+
+            {wizardMode === 'fresh' ? (
+              <ol className="steps-list">
+                <li>
+                  <strong>Geliştirici Modunu Aç:</strong> iPhone&apos;da{' '}
+                  <strong>Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu</strong> ayarını aç ve
+                  cihazı yeniden başlat (listede görünmüyorsa 3. adımdaki siboot açılınca belirir).
+                </li>
+                <li>
+                  <strong>Ücretsiz App Store Araçlarını İndir:</strong> <strong>a-Shell mini</strong>{' '}
+                  ve (RemotePairing kullanıyorsan) <strong>WireGuard</strong> uygulamasını indir.
+                  Lockdown pairing dosyası çoğu durumda VPN olmadan doğrudan bağlanır.
+                  <div className="hero-actions" style={{ marginTop: 8 }}>
+                    <a
+                      className="btn btn-secondary btn-sm"
+                      href="https://apps.apple.com/app/a-shell-mini/id1543537943"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      a-Shell mini
+                    </a>
+                    <a
+                      className="btn btn-secondary btn-sm"
+                      href="https://apps.apple.com/app/wireguard/id1441195209"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      WireGuard
+                    </a>
+                    <a className="btn btn-soft btn-sm" href="/api/pairing/loopback.conf">
+                      <Download size={14} aria-hidden="true" />
+                      Loopback.conf İndir
+                    </a>
+                  </div>
+                </li>
+                <li>
+                  <strong>a-Shell mini İçinde siboot&apos;u Çalıştır:</strong> Aşağıdaki resmi komutu
+                  kopyalayıp <strong>a-Shell mini</strong>&apos;ye yapıştır ve Return&apos;e bas:
+                  <div className="code-copy-box" style={{ marginTop: 8 }}>
+                    <code>{SIBOOT_INSTALL_CMD}</code>
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      onClick={() =>
+                        handleCopy(SIBOOT_INSTALL_CMD, 'siboot-init', 'siboot kurulum komutu kopyalandı.')
+                      }
+                    >
+                      {copiedKey === 'siboot-init' ? (
+                        <>
+                          <Check size={14} aria-hidden="true" /> Kopyalandı
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} aria-hidden="true" /> Kopyala
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  <strong>Pairing Dosyanı Seç &amp; SideStore&apos;u Kur:</strong> Açılan{' '}
+                  <strong>siboot</strong> ekranında <strong>Tools → Pairing → Import</strong> yolunu
+                  izleyip doğruladığın pairing dosyasını seç. Ardından ücretsiz Apple ID&apos;nle giriş
+                  yapıp <strong>SideStore</strong> veya <strong>LiveContainer + SideStore</strong>{' '}
+                  kurulumunu başlat ve ilk kurulumdan sonra{' '}
+                  <strong>Ayarlar → Genel → VPN ve Aygıt Yönetimi</strong> menüsünden güven.
+                </li>
+              </ol>
+            ) : (
+              <div className="stack">
+                <ol className="steps-list">
+                  <li>
+                    <strong>SideInstaller</strong> kullanıyorsan yukarıdaki doğrulama sonuçlarından{' '}
+                    <strong>&ldquo;SideInstaller&apos;a Tek Tıkla Aktar&rdquo;</strong> butonuyla
+                    pairing dosyasını doğrudan uygulamaya gönderebilirsin.
+                  </li>
+                  <li>
+                    <strong>SideStore</strong> veya <strong>StikDebug</strong> kullanıyorsan{' '}
+                    <code>ALTPairingFile.mobiledevicepairing</code> olarak indirip uygulamanın pairing
+                    seçim ekranından Dosyalar&apos;dan seç.
+                  </li>
+                  <li>
+                    Artık <strong>Kaynaklar</strong> sekmesinden SideStore, AltStore, SideInstaller
+                    ve LiveContainer depolarındaki <code>.ipa</code> uygulamalarını tek tıkla
+                    telefonuna kurabilirsin!
+                  </li>
+                </ol>
+                {onGoToSources && (
+                  <div className="hero-actions">
+                    <button type="button" className="btn btn-primary" onClick={onGoToSources}>
+                      Kaynaklar &amp; Tek Tık .IPA Kurulumuna Git
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
       {subTab === 'manifest' && (
         <div className="stack">
+          <div className="notice warn">
+            <AlertTriangle size={19} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>OTA Linki İmzalı .IPA İçindir:</strong> Ücretsiz Apple ID + pairing dosyası
+              kullanıyorsan <strong>Pairing Kurulum</strong> veya <strong>Kaynaklar</strong>{' '}
+              sekmesindeki tek tık <code>SideStore</code> / <code>SideInstaller</code> linklerini
+              kullan. Kendi sertifikanla imzalı <code>.ipa</code> için aşağıdaki OTA manifesti
+              oluşturabilirsin. Sertifikasız hızlı WebClip için{' '}
+              <button
+                type="button"
+                onClick={onGoToBrowse}
+                style={{
+                  border: 0,
+                  background: 'none',
+                  padding: 0,
+                  color: 'var(--brand)',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                Keşfet (WebClip)
+              </button>{' '}
+              sekmesi her zaman hazır.
+            </div>
+          </div>
+
           <div className="card">
             <h2 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>
               Safari OTA (itms-services://) Kurulum Bağlantısı Oluştur

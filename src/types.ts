@@ -41,7 +41,7 @@ export interface InstallationRecord {
   id: string;
   ownerId: string;
   appName: string;
-  appType: 'webclip' | 'ipa_ota';
+  appType: 'webclip' | 'ipa_ota' | 'ipa_pairing';
   targetUrl: string;
   bundleId: string;
   version: string;
@@ -145,6 +145,36 @@ export interface CertInspectionResult {
   };
   provision: IpaInspectionResult['embeddedProvision'];
   certMatchesProvision: boolean | null;
+}
+
+export interface PairingCompatibleApp {
+  name: string;
+  supported: boolean;
+  note: string;
+}
+
+export interface PairingInspectionResult {
+  filename: string;
+  extractedFromZip: boolean;
+  innerFilename: string;
+  sourceFormat: 'xml-plist' | 'binary-plist';
+  recordType: 'combined' | 'lockdown' | 'remotepairing';
+  hasLockdown: boolean;
+  hasRemotePairing: boolean;
+  ed25519Verified: boolean;
+  udid: string;
+  hostId: string;
+  remoteIdentifier: string;
+  systemBuidPresent: boolean;
+  wifiMac: string;
+  escrowBagPresent: boolean;
+  hostCertNotAfter: string;
+  hostCertExpired: boolean | null;
+  supportsDirectNoVpn: boolean;
+  supportsLoopbackVpn: boolean;
+  compatibleApps: PairingCompatibleApp[];
+  normalizedXmlPlist: string;
+  normalizedBase64: string;
 }
 
 export interface OtaPrefill {

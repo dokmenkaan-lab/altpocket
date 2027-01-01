@@ -3,9 +3,9 @@ import {
   Compass,
   Download,
   ExternalLink,
+  KeyRound,
   Layers,
   LogIn,
-  Radio,
   Rss,
   Settings,
   Share,
@@ -36,6 +36,7 @@ import type {
   InstallationRecord,
   OtaManifestRecord,
   OtaPrefill,
+  ParsedAltStoreApp,
   WebAppRecord,
 } from './types';
 import { BrowseTab } from './components/BrowseTab';
@@ -49,7 +50,7 @@ import { initFormValidationAria } from './components/FormValidationHelper';
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'browse', label: 'Keşfet', icon: Compass },
   { id: 'sources', label: 'Kaynaklar', icon: Rss },
-  { id: 'ota', label: 'OTA Kurulum', icon: Radio },
+  { id: 'ota', label: 'Pairing & IPA', icon: KeyRound },
   { id: 'my-apps', label: 'Uygulamalarım', icon: Layers },
   { id: 'settings', label: 'Ayarlar', icon: Settings },
 ];
@@ -305,6 +306,52 @@ export function App() {
     [ensureAuthenticatedUser, savedUrls, showToast]
   );
 
+  const handleSaveRepoApp = useCallback(
+    async (repoApp: ParsedAltStoreApp) => {
+      if (!repoApp.downloadURL) {
+        showToast('Bu uygulamada indirilebilir .ipa adresi bulunamadı.');
+        return;
+      }
+      const currentUser = await ensureAuthenticatedUser();
+      if (!currentUser) return;
+      if (savedUrls.has(repoApp.downloadURL)) {
+        showToast('Bu uygulama zaten Uygulamalarım listende.');
+        return;
+      }
+      try {
+        await addDoc(collection(db, 'installations'), {
+          ownerId: currentUser.uid,
+          appName: repoApp.name.slice(0, 80),
+          appType: 'ipa_pairing',
+          targetUrl: repoApp.downloadURL.slice(0, 1000),
+          bundleId: (repoApp.bundleIdentifier || '').slice(0, 150),
+          version: (repoApp.version || '1.0').slice(0, 40),
+          accentColor: /^#[0-9a-fA-F]{6}$/.test(repoApp.tintColor || '')
+            ? repoApp.tintColor
+            : '#008084',
+          iconLetter:
+            repoApp.name
+              .trim()
+              .split(/\s+/)
+              .map((w) => w[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase() || 'IP',
+          iconUrl: (repoApp.iconURL || '').startsWith('https://')
+            ? repoApp.iconURL.slice(0, 500)
+            : '',
+          fullScreen: true,
+          otaManifestId: '',
+          installedAt: new Date().toISOString(),
+        });
+        showToast(`${repoApp.name} Uygulamalarım listene kaydedildi.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'installations');
+      }
+    },
+    [ensureAuthenticatedUser, savedUrls, showToast]
+  );
+
   const handleCreateWebApp = useCallback(
     async (
       payload: Omit<WebAppRecord, 'id' | 'ownerId' | 'isCurated' | 'createdAt'>
@@ -462,8 +509,8 @@ export function App() {
       subtitle: 'AltStore JSON depolarını canlı incele',
     },
     ota: {
-      title: 'OTA Kurulum',
-      subtitle: 'Sertifika kontrolü, .IPA analizi ve doğrudan OTA',
+      title: 'Pairing & IPA',
+      subtitle: 'Pairing dosyası doğrulama, Loopback.conf ve OTA araçları',
     },
     'my-apps': {
       title: 'Uygulamalarım',
@@ -584,6 +631,8 @@ export function App() {
             onCreateWebApp={handleCreateWebApp}
             onDeleteWebApp={handleDeleteWebApp}
             onOpenInstallGuide={() => setInstallGuideOpen(true)}
+            onGoToPairing={() => setActiveTab('ota')}
+            onGoToSources={() => setActiveTab('sources')}
           />
         )}
 
@@ -591,12 +640,15 @@ export function App() {
           <SourcesTab
             sources={mergedSources}
             user={user}
+            savedUrls={savedUrls}
             onAddSource={handleAddSource}
             onDeleteSource={handleDeleteSource}
             onSendToOta={(prefill) => {
               setOtaPrefill(prefill);
               setActiveTab('ota');
             }}
+            onSaveRepoApp={handleSaveRepoApp}
+            onNotify={showToast}
           />
         )}
 
@@ -609,6 +661,8 @@ export function App() {
             onCreateManifest={handleCreateOtaManifest}
             onDeleteManifest={handleDeleteOtaManifest}
             onGoToBrowse={() => setActiveTab('browse')}
+            onGoToSources={() => setActiveTab('sources')}
+            onNotify={showToast}
           />
         )}
 

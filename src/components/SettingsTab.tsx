@@ -204,6 +204,30 @@ export function SettingsTab({ user, onSignIn, onSignOut }: SettingsTabProps) {
             </li>
           </ol>
         </div>
+
+        <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+
+        <div>
+          <h3 style={{ margin: '0 0 8px', fontSize: '0.94rem' }}>
+            Yöntem 3: Pairing Dosyası + Ücretsiz Apple ID (Gerçek .IPA Kurulumu)
+          </h3>
+          <ol className="steps-list">
+            <li>
+              <strong>Pairing &amp; IPA</strong> sekmesine girip <code>.mobiledevicepairing</code> /{' '}
+              <code>.plist</code> dosyanı doğrula. Lockdown kaydı varsa VPN gerekmez; RemotePairing
+              ise aynı sekmeden <strong>Loopback.conf</strong> indirip WireGuard&apos;a ekle.
+            </li>
+            <li>
+              Sıfırdan kurulum için ücretsiz <strong>a-Shell mini</strong> içinde <code>siboot</code>{' '}
+              komutunu çalıştır, pairing dosyanı içe aktar ve <strong>SideStore</strong> veya{' '}
+              <strong>LiveContainer + SideStore</strong> kur.
+            </li>
+            <li>
+              Kurulum tamamlanınca <strong>Kaynaklar</strong> sekmesinden tek tıkla <code>.ipa</code>{' '}
+              uygulamalarını indirip yenileyebilirsin.
+            </li>
+          </ol>
+        </div>
       </section>
 
       {/* Honest iOS Sideloading FAQ */}
@@ -211,24 +235,26 @@ export function SettingsTab({ user, onSignIn, onSignOut }: SettingsTabProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <HelpCircle size={18} aria-hidden="true" style={{ color: 'var(--brand)' }} />
           <h2 style={{ margin: 0, fontSize: '1.04rem' }}>
-            Sertifikasız &amp; PC&apos;siz iOS Kurulumu Hakkında
+            WebClip, Pairing File &amp; OTA Hakkında
           </h2>
         </div>
         <div className="stack" style={{ fontSize: '0.86rem', color: 'var(--muted)' }}>
           <p style={{ margin: 0 }}>
-            <strong style={{ color: 'var(--text)' }}>Neden WebClip hemen çalışıyor?</strong>{' '}
-            Apple&apos;ın resmi <code>.mobileconfig</code> WebClip profilleri ve PWA&apos;lar kod
-            imzası gerektirmez, 7 günde bir yenileme istemez ve Apple tarafından iptal (revoke)
-            edilmez.
+            <strong style={{ color: 'var(--text)' }}>WebClip (.mobileconfig):</strong> Kod imzası
+            gerektirmez, 7 günde bir yenileme istemez ve Apple tarafından iptal (revoke) edilmez.
           </p>
           <p style={{ margin: 0 }}>
-            <strong style={{ color: 'var(--text)' }}>Yerel .ipa uygulamaları için ne gerekir?</strong>{' '}
-            iOS, AB dışındaki cihazlarda imzasız <code>.ipa</code> dosyalarının Safari&apos;den
-            doğrudan kurulmasına izin vermez. İleride geçerli bir Apple geliştirici/imzalama
-            sertifikası (<code>.p12</code> + <code>.mobileprovision</code>) edindiğinde veya imzalı
-            bir <code>.ipa</code> bağlantın olduğunda <strong>OTA Kurulum</strong> sekmesinden
-            PC&apos;siz kurulum yapabilirsin; ya da bilgisayara eriştiğinde tek seferlik SideStore
-            kurulumu yapıp sonrasını telefonda yenileyebilirsin.
+            <strong style={{ color: 'var(--text)' }}>Pairing Dosyası ile Gerçek .IPA:</strong>{' '}
+            Hazır pairing dosyanla <code>siboot</code>, <code>SideInstaller</code>,{' '}
+            <code>SideStore</code> veya <code>LiveContainer</code> kullanarak ücretsiz Apple ID ile
+            PC&apos;siz gerçek <code>.ipa</code> kurup yenileyebilirsin. AltPocket pairing dosyanı
+            sunucuda asla saklamaz.
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong style={{ color: 'var(--text)' }}>Kendi Sertifikan (.p12 + OTA):</strong> İleride
+            ücretli veya özel imzalama sertifikan olursa <strong>Pairing &amp; IPA → OTA Linki</strong>{' '}
+            sekmesinden Safari <code>itms-services://</code> doğrudan kurulum bağlantısı
+            üretebilirsin.
           </p>
         </div>
       </section>

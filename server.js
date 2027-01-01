@@ -11,6 +11,7 @@ import { renderAppIconPng } from './lib/png-icon.js';
 import { buildWebClipMobileConfig, validateHttpsUrl } from './lib/mobileconfig.js';
 import { fetchAltStoreSource } from './lib/altstore-proxy.js';
 import { inspectIpaBuffer, inspectCertAndProfile, buildOtaManifestPlist } from './lib/ipa-tools.js';
+import { inspectPairingBuffer, LOOPBACK_WG_CONF } from './lib/pairing-tools.js';
 import { seedCuratedCatalog } from './lib/seed-data.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -65,6 +66,11 @@ const ipaUpload = multer({
 const certUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 2 },
+});
+
+const pairingUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 });
 
 function getPublicOrigin(req) {
@@ -208,6 +214,31 @@ app.post('/api/cert/inspect', (req, res) => {
       res.status(400).json({ error: err?.message || 'Sertifika doğrulanamadı.' });
     }
   });
+});
+
+app.post('/api/pairing/inspect', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  pairingUpload.single('pairing')(req, res, (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ error: 'Pairing dosyası yüklenemedi (maksimum 5 MB).' });
+    }
+    if (!req.file?.buffer) {
+      return res.status(400).json({ error: 'Lütfen bir .mobiledevicepairing, .plist veya .zip dosyası seçin.' });
+    }
+    try {
+      const result = inspectPairingBuffer(req.file.buffer, req.file.originalname);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err?.message || 'Pairing dosyası doğrulanamadı.' });
+    }
+  });
+});
+
+app.get('/api/pairing/loopback.conf', (_req, res) => {
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Disposition', 'attachment; filename="Loopback.conf"');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(LOOPBACK_WG_CONF);
 });
 
 app.post('/api/ota/manifest', async (req, res) => {

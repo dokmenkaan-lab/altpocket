@@ -164,8 +164,8 @@
         },
         "appType": {
           "type": "string",
-          "description": "Install method type: webclip or ipa_ota.",
-          "pattern": "^(webclip|ipa_ota)$"
+          "description": "Install method type: webclip, ipa_ota, or ipa_pairing.",
+          "pattern": "^(webclip|ipa_ota|ipa_pairing)$"
         },
         "targetUrl": {
           "type": "string",

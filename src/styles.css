@@ -970,3 +970,91 @@ dialog.sheet-dialog::backdrop {
   object-fit: cover;
   background: var(--brand-soft);
 }
+
+/* Pairing File & Command Block Styles */
+.pairing-callout {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(0, 125, 130, 0.14) 100%);
+  border: 1px solid rgba(0, 125, 130, 0.28);
+  border-radius: var(--radius-md);
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pairing-callout h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.pairing-callout p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.code-copy-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.code-copy-box code {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  word-break: break-all;
+  color: var(--text);
+}
+
+.compat-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
+  .compat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.compat-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.compat-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.compat-item-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.source-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+

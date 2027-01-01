@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
+  BookmarkPlus,
+  Check,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   Globe,
   Plus,
   RefreshCw,
   Send,
+  Smartphone,
   Trash2,
-  AlertCircle,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
@@ -22,6 +26,7 @@ import { Modal } from './Modal';
 interface SourcesTabProps {
   sources: AltSourceRecord[];
   user: User | null;
+  savedUrls: Set<string>;
   onAddSource: (payload: {
     name: string;
     url: string;
@@ -30,6 +35,8 @@ interface SourcesTabProps {
   }) => Promise<boolean>;
   onDeleteSource: (sourceId: string) => Promise<void>;
   onSendToOta: (prefill: OtaPrefill) => void;
+  onSaveRepoApp: (app: ParsedAltStoreApp) => Promise<void>;
+  onNotify: (msg: string) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -41,9 +48,12 @@ function formatBytes(bytes: number): string {
 export function SourcesTab({
   sources,
   user,
+  savedUrls,
   onAddSource,
   onDeleteSource,
   onSendToOta,
+  onSaveRepoApp,
+  onNotify,
 }: SourcesTabProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [sourceUrlInput, setSourceUrlInput] = useState('');
@@ -55,6 +65,7 @@ export function SourcesTab({
   const [loadingSource, setLoadingSource] = useState(false);
   const [sourceError, setSourceError] = useState('');
   const [selectedRepoApp, setSelectedRepoApp] = useState<ParsedAltStoreApp | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
 
   const openSource = async (src: AltSourceRecord) => {
     setActiveSourceMeta(src);
@@ -105,15 +116,28 @@ export function SourcesTab({
     }
   };
 
+  const copySibootInstall = async (downloadURL: string) => {
+    const cmd = `siboot install "${downloadURL}"`;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopiedCmd(true);
+      onNotify('siboot kurulum komutu kopyalandı.');
+      window.setTimeout(() => setCopiedCmd(false), 2000);
+    } catch {
+      onNotify('Kopyalama başarısız; komutu manuel seçebilirsiniz.');
+    }
+  };
+
   return (
     <div className="stack">
       <div className="notice info">
         <Globe size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
         <div>
-          <strong>AltStore Kaynak Okuyucu:</strong> Resmi veya özel AltStore JSON kaynaklarını
-          (<code>source.json</code>) doğrudan tarayıcından inceleyebilir, <code>.ipa</code>{' '}
-          dosyalarını indirebilir veya sertifikan olduğunda <strong>OTA Kurulum</strong> sekmesine
-          aktarabilirsin.
+          <strong>Tek Tık Kaynak &amp; .IPA Kurulumu:</strong> Resmi <strong>AltStore</strong>,{' '}
+          <strong>SideStore</strong>, <strong>SideInstaller</strong> ve{' '}
+          <strong>LiveContainer</strong> kaynaklarını tek dokunuşla uygulamalarına ekleyebilir,{' '}
+          <code>.ipa</code> paketlerini <code>SideStore</code> / <code>SideInstaller</code> /{' '}
+          <code>siboot</code> üzerinden PC olmadan doğrudan kurabilirsin.
         </div>
       </div>
 
@@ -178,6 +202,22 @@ export function SourcesTab({
                 {src.description}
               </p>
             )}
+            <div className="source-actions-row">
+              <a
+                className="btn btn-secondary btn-sm"
+                href={`sidestore://source?url=${encodeURIComponent(src.url)}`}
+              >
+                <Plus size={13} aria-hidden="true" />
+                SideStore&apos;a Ekle
+              </a>
+              <a
+                className="btn btn-secondary btn-sm"
+                href={`altstore://source?url=${encodeURIComponent(src.url)}`}
+              >
+                <Plus size={13} aria-hidden="true" />
+                AltStore&apos;a Ekle
+              </a>
+            </div>
           </div>
         ))}
       </div>
@@ -210,14 +250,18 @@ export function SourcesTab({
           )}
 
           {loadedSource && (
-            <>
-              <div className="apps-grid">
-                {loadedSource.apps.map((app) => (
+            <div className="apps-grid">
+              {loadedSource.apps.map((app) => {
+                const isSaved = Boolean(app.downloadURL && savedUrls.has(app.downloadURL));
+                return (
                   <article key={app.id} className="app-card">
                     <button
                       type="button"
                       className="app-card-main"
-                      onClick={() => setSelectedRepoApp(app)}
+                      onClick={() => {
+                        setCopiedCmd(false);
+                        setSelectedRepoApp(app);
+                      }}
                     >
                       <img
                         className="app-icon-squircle"
@@ -240,21 +284,25 @@ export function SourcesTab({
                           {app.size > 0 && (
                             <span className="pill-tag">{formatBytes(app.size)}</span>
                           )}
-                          <span className="pill-tag warn">.IPA</span>
+                          <span className="pill-tag brand">Pairing .IPA</span>
+                          {isSaved && <span className="pill-tag success">Kayıtlı</span>}
                         </div>
                       </div>
                     </button>
                     <button
                       type="button"
                       className="btn btn-soft btn-sm"
-                      onClick={() => setSelectedRepoApp(app)}
+                      onClick={() => {
+                        setCopiedCmd(false);
+                        setSelectedRepoApp(app);
+                      }}
                     >
-                      DETAY
+                      KUR
                     </button>
                   </article>
-                ))}
-              </div>
-            </>
+                );
+              })}
+            </div>
           )}
         </section>
       )}
@@ -295,7 +343,12 @@ export function SourcesTab({
             {selectedRepoApp.screenshotURLs.length > 0 && (
               <div className="screenshots-strip" aria-label="Ekran görüntüleri">
                 {selectedRepoApp.screenshotURLs.map((shot) => (
-                  <img key={shot} src={shot} alt={`${selectedRepoApp.name} ekran görüntüsü`} loading="lazy" />
+                  <img
+                    key={shot}
+                    src={shot}
+                    alt={`${selectedRepoApp.name} ekran görüntüsü`}
+                    loading="lazy"
+                  />
                 ))}
               </div>
             )}
@@ -306,30 +359,79 @@ export function SourcesTab({
               </p>
             )}
 
-            <div className="notice warn">
-              <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-              <div>
-                Bu bir yerel iOS <code>.ipa</code> paketidir. Sertifikan yoksa iPhone&apos;a
-                doğrudan Safari&apos;den kurulamaz; dosyasını indirip saklayabilir veya imzalı bir
-                <code>.ipa</code> bağlantısıyla OTA sekmesine gönderebilirsin.
+            {selectedRepoApp.downloadURL && (
+              <div className="pairing-callout">
+                <div>
+                  <h3>Pairing &amp; Cihaz İçi Tek Tık Kurulum</h3>
+                  <p>
+                    SideStore, SideInstaller veya a-Shell mini (<code>siboot</code>) ile PC olmadan
+                    doğrudan iPhone&apos;una kur.
+                  </p>
+                </div>
+                <div className="hero-actions">
+                  <a
+                    className="btn btn-primary btn-sm"
+                    href={`sidestore://install?url=${encodeURIComponent(selectedRepoApp.downloadURL)}`}
+                  >
+                    <Smartphone size={15} aria-hidden="true" />
+                    SideStore ile Kur
+                  </a>
+                  <a
+                    className="btn btn-soft btn-sm"
+                    href={`sideinstaller://install?url=${encodeURIComponent(selectedRepoApp.downloadURL)}`}
+                  >
+                    <Smartphone size={15} aria-hidden="true" />
+                    SideInstaller ile Kur
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => copySibootInstall(selectedRepoApp.downloadURL)}
+                  >
+                    {copiedCmd ? (
+                      <>
+                        <Check size={14} aria-hidden="true" /> Kopyalandı
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} aria-hidden="true" /> siboot Komutu
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="hero-actions">
               {selectedRepoApp.downloadURL && (
                 <>
                   <a
-                    className="btn btn-primary"
+                    className="btn btn-secondary btn-sm"
                     href={selectedRepoApp.downloadURL}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <Download size={16} aria-hidden="true" />
+                    <Download size={15} aria-hidden="true" />
                     .IPA İndir
                   </a>
                   <button
                     type="button"
-                    className="btn btn-soft"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => onSaveRepoApp(selectedRepoApp)}
+                  >
+                    {savedUrls.has(selectedRepoApp.downloadURL) ? (
+                      <>
+                        <Check size={14} aria-hidden="true" /> Uygulamalarımda Kayıtlı
+                      </>
+                    ) : (
+                      <>
+                        <BookmarkPlus size={14} aria-hidden="true" /> Uygulamalarıma Kaydet
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => {
                       onSendToOta({
                         title: selectedRepoApp.name,
@@ -341,19 +443,19 @@ export function SourcesTab({
                       setSelectedRepoApp(null);
                     }}
                   >
-                    <Send size={15} aria-hidden="true" />
-                    OTA Kurulumuna Aktar
+                    <Send size={14} aria-hidden="true" />
+                    OTA Manifest Oluştur
                   </button>
                 </>
               )}
               {loadedSource?.website && (
                 <a
-                  className="btn btn-secondary"
+                  className="btn btn-secondary btn-sm"
                   href={loadedSource.website}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <ExternalLink size={15} aria-hidden="true" />
+                  <ExternalLink size={14} aria-hidden="true" />
                   Site
                 </a>
               )}
@@ -375,7 +477,7 @@ export function SourcesTab({
           <div className="field">
             <label htmlFor="src-url">AltStore Kaynak JSON URL&apos;si</label>
             <span id="src-url-hint" className="field-hint">
-              Örn: https://apps.altstore.io veya https://.../source.json
+              Örn: https://apps.sidestore.io veya https://.../source.json
             </span>
             <input
               id="src-url"

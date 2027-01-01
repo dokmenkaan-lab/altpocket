@@ -2,25 +2,25 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection webApps (ID: auto or curated-*) -> fields:
-//   name: string (1..60, required), subtitle: string (1..120, required),
-//   description: string (1..600, required), url: string (8..500, https://, required),
-//   developer: string (1..60, required), category: string (enum, required),
-//   accentColor: string (#RRGGBB, required), iconLetter: string (1..2, required),
+//   name: string (1..60, trimmed non-empty, required), subtitle: string (1..120, trimmed non-empty, required),
+//   description: string (1..600, trimmed non-empty, required), url: string (8..500, https://, required),
+//   developer: string (1..60, trimmed non-empty, required), category: string (enum, required),
+//   accentColor: string (#RRGGBB, required), iconLetter: string (1..2, trimmed non-empty, required),
 //   iconUrl: string (0..500, empty or https://, required), fullScreen: bool (required),
 //   isPublic: bool (required), isCurated: bool (required, immutable, client must set false),
 //   ownerId: string (1..128, required, immutable), createdAt: string (ISO-8601, required, immutable)
 // - Collection sources (ID: auto or source-*) -> fields:
-//   name: string (1..80, required), url: string (8..500, https://, required),
+//   name: string (1..80, trimmed non-empty, required), url: string (8..500, https://, required),
 //   description: string (0..300, required), tintColor: string (#RRGGBB, required),
 //   isPublic: bool (required, immutable, client must set false),
 //   isCurated: bool (required, immutable, client must set false),
 //   ownerId: string (1..128, required, immutable), createdAt: string (ISO-8601, required, immutable)
 // - Collection installations (ID: auto) -> fields:
-//   ownerId: string (1..128, required, immutable), appName: string (1..80, required),
-//   appType: string ('webclip' | 'ipa_ota', required, immutable),
+//   ownerId: string (1..128, required, immutable), appName: string (1..80, trimmed non-empty, required),
+//   appType: string ('webclip' | 'ipa_ota' | 'ipa_pairing', required, immutable),
 //   targetUrl: string (8..1000, https://, required), bundleId: string (0..150, required),
 //   version: string (0..40, required), accentColor: string (#RRGGBB, required),
-//   iconLetter: string (1..2, required), iconUrl: string (0..500, empty or https://, required),
+//   iconLetter: string (1..2, trimmed non-empty, required), iconUrl: string (0..500, empty or https://, required),
 //   fullScreen: bool (required), otaManifestId: string (0..80, required, immutable),
 //   installedAt: string (ISO-8601, required, immutable)
 // - Collection otaManifests (ID: 32-char hex) -> server-owned via Admin SDK; fields:
@@ -28,15 +28,15 @@ rules_version = '2';
 //
 // Access Matrix:
 // - webApps: get/list -> public catalog (isPublic == true) OR owner (ownerId == request.auth.uid);
-//   create -> authenticated (ownerId == uid, isCurated == false);
+//   create -> authenticated (ownerId == uid, isCurated == false, ID cannot start with 'curated-');
 //   update -> owner of non-curated doc (ownerId, isCurated, createdAt immutable);
 //   delete -> owner of non-curated doc.
 // - sources: get/list -> curated public (isPublic == true) OR owner (ownerId == request.auth.uid);
-//   create -> authenticated (ownerId == uid, isPublic == false, isCurated == false);
+//   create -> authenticated (ownerId == uid, isPublic == false, isCurated == false, ID cannot start with 'source-');
 //   update -> owner of non-curated doc (ownerId, isPublic, isCurated, createdAt immutable);
 //   delete -> owner of non-curated doc.
 // - installations: get/list/delete -> owner only (ownerId == request.auth.uid);
-//   create -> authenticated (ownerId == uid, verified otaManifestId ownership if non-empty);
+//   create -> authenticated (ownerId == uid, empty otaManifestId for webclip/ipa_pairing, verified otaManifestId ownership for ipa_ota);
 //   update -> owner only (ownerId, appType, otaManifestId, installedAt immutable).
 // - otaManifests: get/list -> owner only (ownerId == request.auth.uid);
 //   create/update/delete -> server-only (false).
@@ -60,7 +60,7 @@ service cloud.firestore {
     }
 
     function isNonEmptyString(val, maxLen) {
-      return val is string && val.size() >= 1 && val.size() <= maxLen;
+      return val is string && val.trim().size() >= 1 && val.size() <= maxLen;
     }
 
     function isOptionalString(val, maxLen) {
@@ -71,7 +71,7 @@ service cloud.firestore {
       return val is string
         && val.size() >= 8
         && val.size() <= maxLen
-        && val.matches('^https://.+');
+        && val.matches('^https://[^\\s<>"]+$');
     }
 
     function isOptionalHttpsUrl(val, maxLen) {
@@ -141,7 +141,7 @@ service cloud.firestore {
         && hasOnlyAllowedFields(data, allowed)
         && isNonEmptyString(data.ownerId, 128)
         && isNonEmptyString(data.appName, 80)
-        && data.appType in ['webclip', 'ipa_ota']
+        && data.appType in ['webclip', 'ipa_ota', 'ipa_pairing']
         && isValidHttpsUrl(data.targetUrl, 1000)
         && isOptionalString(data.bundleId, 150)
         && isOptionalString(data.version, 40)
@@ -154,7 +154,7 @@ service cloud.firestore {
     }
 
     function hasValidOtaManifestRef(data) {
-      return (data.appType == 'webclip' && data.otaManifestId == '')
+      return ((data.appType == 'webclip' || data.appType == 'ipa_pairing') && data.otaManifestId == '')
         || (data.appType == 'ipa_ota'
             && data.otaManifestId.matches('^[a-f0-9]{32}$')
             && exists(/databases/$(database)/documents/otaManifests/$(data.otaManifestId))
@@ -165,6 +165,7 @@ service cloud.firestore {
       allow get, list: if resource.data.isPublic == true
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
       allow create: if isAuthenticated()
+        && !appId.matches('^curated-.*')
         && isValidWebApp(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.isCurated == false;
@@ -182,6 +183,7 @@ service cloud.firestore {
       allow get, list: if resource.data.isPublic == true
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
       allow create: if isAuthenticated()
+        && !sourceId.matches('^source-.*')
         && isValidSource(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.isPublic == false

@@ -10,6 +10,8 @@ import {
   Check,
   Trash2,
   Share,
+  KeyRound,
+  Rss,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { WebAppCategory, WebAppRecord } from '../types';
@@ -25,6 +27,8 @@ interface BrowseTabProps {
   onCreateWebApp: (payload: Omit<WebAppRecord, 'id' | 'ownerId' | 'isCurated' | 'createdAt'>) => Promise<boolean>;
   onDeleteWebApp: (appId: string) => Promise<void>;
   onOpenInstallGuide: () => void;
+  onGoToPairing: () => void;
+  onGoToSources: () => void;
 }
 
 const CATEGORIES: { id: 'all' | WebAppCategory; label: string }[] = [
@@ -93,6 +97,8 @@ export function BrowseTab({
   onCreateWebApp,
   onDeleteWebApp,
   onOpenInstallGuide,
+  onGoToPairing,
+  onGoToSources,
 }: BrowseTabProps) {
   const [queryText, setQueryText] = useState('');
   const [category, setCategory] = useState<'all' | WebAppCategory>('all');
@@ -202,6 +208,27 @@ export function BrowseTab({
           </div>
         </section>
       )}
+
+      <section className="pairing-callout" aria-label="Pairing Dosyası ile Gerçek IPA Kurulumu">
+        <div>
+          <h3>Pairing Dosyan Hazır mı? PC&apos;siz Gerçek .IPA Kur</h3>
+          <p>
+            Elindeki <code>.mobiledevicepairing</code> / <code>.plist</code> dosyasını doğrula,
+            SideInstaller&apos;a tek tıkla aktar veya SideStore, LiveContainer ve siboot ile gerçek{' '}
+            <code>.ipa</code> uygulamalarını kur.
+          </p>
+        </div>
+        <div className="hero-actions">
+          <button type="button" className="btn btn-primary btn-sm" onClick={onGoToPairing}>
+            <KeyRound size={15} aria-hidden="true" />
+            Pairing &amp; IPA Merkezi
+          </button>
+          <button type="button" className="btn btn-soft btn-sm" onClick={onGoToSources}>
+            <Rss size={15} aria-hidden="true" />
+            Kaynaklar &amp; Tek Tık .IPA
+          </button>
+        </div>
+      </section>
 
       <div className="row-between">
         <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
