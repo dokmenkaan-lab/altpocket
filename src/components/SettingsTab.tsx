@@ -209,22 +209,24 @@ export function SettingsTab({ user, onSignIn, onSignOut }: SettingsTabProps) {
 
         <div>
           <h3 style={{ margin: '0 0 8px', fontSize: '0.94rem' }}>
-            Yöntem 3: Pairing Dosyası + Ücretsiz Apple ID (Gerçek .IPA Kurulumu)
+            Yöntem 3: Pairing Dosyası + LocalDevVPN (Gerçek .IPA Kurulumu)
           </h3>
           <ol className="steps-list">
             <li>
-              <strong>Pairing &amp; IPA</strong> sekmesine girip <code>.mobiledevicepairing</code> /{' '}
-              <code>.plist</code> dosyanı doğrula. Lockdown kaydı varsa VPN gerekmez; RemotePairing
-              ise aynı sekmeden <strong>Loopback.conf</strong> indirip WireGuard&apos;a ekle.
+              <strong>Pairing &amp; IPA → LocalDevVPN</strong> sekmesinden <code>LocalDevVPN</code>{' '}
+              tünelini tek tıkla aç (kurulu değilse aynı sekmeden <strong>Clash Mi</strong>{' '}
+              <code>Loopback.yaml</code> veya <strong>WireGuard</strong> <code>Loopback.conf</code>{' '}
+              kullanabilirsin; Lockdown kaydı olan dosyalar VPN&apos;siz de bağlanabilir).
             </li>
             <li>
-              Sıfırdan kurulum için ücretsiz <strong>a-Shell mini</strong> içinde <code>siboot</code>{' '}
-              komutunu çalıştır, pairing dosyanı içe aktar ve <strong>SideStore</strong> veya{' '}
+              <strong>Pairing Kurulum</strong> sekmesinde <code>.mobiledevicepairing</code> /{' '}
+              <code>.plist</code> dosyanı doğrula; sıfırdan kurulum için <strong>a-Shell mini</strong>{' '}
+              içinde <code>siboot</code> çalıştırıp <strong>SideStore</strong> veya{' '}
               <strong>LiveContainer + SideStore</strong> kur.
             </li>
             <li>
               Kurulum tamamlanınca <strong>Kaynaklar</strong> sekmesinden tek tıkla <code>.ipa</code>{' '}
-              uygulamalarını indirip yenileyebilirsin.
+              uygulamalarını indirip LocalDevVPN açıkken yenileyebilirsin.
             </li>
           </ol>
         </div>
@@ -235,20 +237,20 @@ export function SettingsTab({ user, onSignIn, onSignOut }: SettingsTabProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <HelpCircle size={18} aria-hidden="true" style={{ color: 'var(--brand)' }} />
           <h2 style={{ margin: 0, fontSize: '1.04rem' }}>
-            WebClip, Pairing File &amp; OTA Hakkında
+            WebClip, LocalDevVPN &amp; Pairing File Hakkında
           </h2>
         </div>
         <div className="stack" style={{ fontSize: '0.86rem', color: 'var(--muted)' }}>
           <p style={{ margin: 0 }}>
-            <strong style={{ color: 'var(--text)' }}>WebClip (.mobileconfig):</strong> Kod imzası
-            gerektirmez, 7 günde bir yenileme istemez ve Apple tarafından iptal (revoke) edilmez.
+            <strong style={{ color: 'var(--text)' }}>LocalDevVPN ne işe yarar?</strong> Cihaz içi
+            yerel loopback tüneli (<code>10.7.0.1</code>) açarak SideStore, SideInstaller, siboot ve
+            StikDebug&apos;un bilgisayarsız bağlanmasını sağlar; internet trafiğini dışarı
+            yönlendirmez ve Uçak Modu&apos;nda da açık kalarak Hücresel Veri Modu ile JIT&apos;i
+            destekler.
           </p>
           <p style={{ margin: 0 }}>
-            <strong style={{ color: 'var(--text)' }}>Pairing Dosyası ile Gerçek .IPA:</strong>{' '}
-            Hazır pairing dosyanla <code>siboot</code>, <code>SideInstaller</code>,{' '}
-            <code>SideStore</code> veya <code>LiveContainer</code> kullanarak ücretsiz Apple ID ile
-            PC&apos;siz gerçek <code>.ipa</code> kurup yenileyebilirsin. AltPocket pairing dosyanı
-            sunucuda asla saklamaz.
+            <strong style={{ color: 'var(--text)' }}>WebClip (.mobileconfig):</strong> Kod imzası
+            gerektirmez, 7 günde bir yenileme istemez ve Apple tarafından iptal (revoke) edilmez.
           </p>
           <p style={{ margin: 0 }}>
             <strong style={{ color: 'var(--text)' }}>Kendi Sertifikan (.p12 + OTA):</strong> İleride

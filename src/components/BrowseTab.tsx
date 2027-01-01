@@ -12,6 +12,7 @@ import {
   Share,
   KeyRound,
   Rss,
+  Shield,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { WebAppCategory, WebAppRecord } from '../types';
@@ -28,6 +29,7 @@ interface BrowseTabProps {
   onDeleteWebApp: (appId: string) => Promise<void>;
   onOpenInstallGuide: () => void;
   onGoToPairing: () => void;
+  onGoToLocalDevVpn: () => void;
   onGoToSources: () => void;
 }
 
@@ -98,6 +100,7 @@ export function BrowseTab({
   onDeleteWebApp,
   onOpenInstallGuide,
   onGoToPairing,
+  onGoToLocalDevVpn,
   onGoToSources,
 }: BrowseTabProps) {
   const [queryText, setQueryText] = useState('');
@@ -209,23 +212,27 @@ export function BrowseTab({
         </section>
       )}
 
-      <section className="pairing-callout" aria-label="Pairing Dosyası ile Gerçek IPA Kurulumu">
+      <section className="pairing-callout" aria-label="Pairing Dosyası ve LocalDevVPN">
         <div>
-          <h3>Pairing Dosyan Hazır mı? PC&apos;siz Gerçek .IPA Kur</h3>
+          <h3>Pairing Dosyan &amp; LocalDevVPN Hazır mı? PC&apos;siz Gerçek .IPA Kur</h3>
           <p>
-            Elindeki <code>.mobiledevicepairing</code> / <code>.plist</code> dosyasını doğrula,
-            SideInstaller&apos;a tek tıkla aktar veya SideStore, LiveContainer ve siboot ile gerçek{' '}
-            <code>.ipa</code> uygulamalarını kur.
+            <code>.mobiledevicepairing</code> / <code>.plist</code> dosyanı doğrula,{' '}
+            <strong>LocalDevVPN</strong>&apos;i tek tıkla başlat ve SideStore, SideInstaller veya
+            LiveContainer ile gerçek <code>.ipa</code> uygulamalarını kur.
           </p>
         </div>
         <div className="hero-actions">
           <button type="button" className="btn btn-primary btn-sm" onClick={onGoToPairing}>
             <KeyRound size={15} aria-hidden="true" />
-            Pairing &amp; IPA Merkezi
+            Pairing &amp; IPA
           </button>
-          <button type="button" className="btn btn-soft btn-sm" onClick={onGoToSources}>
+          <button type="button" className="btn btn-soft btn-sm" onClick={onGoToLocalDevVpn}>
+            <Shield size={15} aria-hidden="true" />
+            LocalDevVPN
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onGoToSources}>
             <Rss size={15} aria-hidden="true" />
-            Kaynaklar &amp; Tek Tık .IPA
+            Kaynaklar
           </button>
         </div>
       </section>

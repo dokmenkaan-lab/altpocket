@@ -41,7 +41,7 @@ import type {
 } from './types';
 import { BrowseTab } from './components/BrowseTab';
 import { SourcesTab } from './components/SourcesTab';
-import { OtaTab } from './components/OtaTab';
+import { OtaTab, type OtaSubTab } from './components/OtaTab';
 import { MyAppsTab } from './components/MyAppsTab';
 import { SettingsTab } from './components/SettingsTab';
 import { Modal } from './components/Modal';
@@ -57,6 +57,7 @@ const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ siz
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('browse');
+  const [otaInitialSubTab, setOtaInitialSubTab] = useState<OtaSubTab | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -510,7 +511,7 @@ export function App() {
     },
     ota: {
       title: 'Pairing & IPA',
-      subtitle: 'Pairing dosyası doğrulama, Loopback.conf ve OTA araçları',
+      subtitle: 'Pairing dosyası, LocalDevVPN, Loopback ve OTA araçları',
     },
     'my-apps': {
       title: 'Uygulamalarım',
@@ -631,7 +632,14 @@ export function App() {
             onCreateWebApp={handleCreateWebApp}
             onDeleteWebApp={handleDeleteWebApp}
             onOpenInstallGuide={() => setInstallGuideOpen(true)}
-            onGoToPairing={() => setActiveTab('ota')}
+            onGoToPairing={() => {
+              setOtaInitialSubTab('pairing');
+              setActiveTab('ota');
+            }}
+            onGoToLocalDevVpn={() => {
+              setOtaInitialSubTab('localdevvpn');
+              setActiveTab('ota');
+            }}
             onGoToSources={() => setActiveTab('sources')}
           />
         )}
@@ -657,6 +665,8 @@ export function App() {
             user={user}
             manifests={otaManifests}
             prefill={otaPrefill}
+            initialSubTab={otaInitialSubTab}
+            onClearInitialSubTab={() => setOtaInitialSubTab(null)}
             onClearPrefill={() => setOtaPrefill(null)}
             onCreateManifest={handleCreateOtaManifest}
             onDeleteManifest={handleDeleteOtaManifest}
@@ -674,6 +684,10 @@ export function App() {
             onSignIn={handleSignIn}
             onDeleteInstallation={handleDeleteInstallation}
             onGoToBrowse={() => setActiveTab('browse')}
+            onGoToLocalDevVpn={() => {
+              setOtaInitialSubTab('localdevvpn');
+              setActiveTab('ota');
+            }}
           />
         )}
 

@@ -23,11 +23,16 @@ import type {
   OtaPrefill,
   PairingInspectionResult,
 } from '../types';
+import { LocalDevVpnPanel, LocalDevVpnQuickBar } from './LocalDevVpnPanel';
+
+export type OtaSubTab = 'pairing' | 'localdevvpn' | 'manifest' | 'inspect-ipa' | 'inspect-cert';
 
 interface OtaTabProps {
   user: User | null;
   manifests: OtaManifestRecord[];
   prefill: OtaPrefill | null;
+  initialSubTab?: OtaSubTab | null;
+  onClearInitialSubTab?: () => void;
   onClearPrefill: () => void;
   onCreateManifest: (payload: OtaPrefill) => Promise<{ itmsUrl: string; manifestUrl: string } | null>;
   onDeleteManifest: (id: string) => Promise<void>;
@@ -36,7 +41,6 @@ interface OtaTabProps {
   onNotify?: (msg: string) => void;
 }
 
-type OtaSubTab = 'pairing' | 'manifest' | 'inspect-ipa' | 'inspect-cert';
 type WizardMode = 'fresh' | 'installed';
 
 const SIBOOT_INSTALL_CMD =
@@ -70,6 +74,8 @@ export function OtaTab({
   user,
   manifests,
   prefill,
+  initialSubTab,
+  onClearInitialSubTab,
   onClearPrefill,
   onCreateManifest,
   onDeleteManifest,
@@ -77,7 +83,7 @@ export function OtaTab({
   onGoToSources,
   onNotify,
 }: OtaTabProps) {
-  const [subTab, setSubTab] = useState<OtaSubTab>('pairing');
+  const [subTab, setSubTab] = useState<OtaSubTab>(() => initialSubTab || 'pairing');
   const [wizardMode, setWizardMode] = useState<WizardMode>('fresh');
   const [copiedKey, setCopiedKey] = useState('');
 
@@ -109,6 +115,13 @@ export function OtaTab({
   const [certLoading, setCertLoading] = useState(false);
   const [certError, setCertError] = useState('');
   const [certResult, setCertResult] = useState<CertInspectionResult | null>(null);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      onClearInitialSubTab?.();
+    }
+  }, [initialSubTab, onClearInitialSubTab]);
 
   useEffect(() => {
     if (prefill) {
@@ -221,7 +234,7 @@ export function OtaTab({
   const recordTypeLabel = (rt: PairingInspectionResult['recordType']) => {
     if (rt === 'combined') return 'Lockdown + RemotePairing (Çift Kayıt)';
     if (rt === 'lockdown') return 'Lockdown (VPNsiz Doğrudan Bağlantı)';
-    return 'RemotePairing (WireGuard Loopback)';
+    return 'RemotePairing (LocalDevVPN / Loopback)';
   };
 
   return (
@@ -233,6 +246,13 @@ export function OtaTab({
           onClick={() => setSubTab('pairing')}
         >
           Pairing Kurulum
+        </button>
+        <button
+          type="button"
+          aria-pressed={subTab === 'localdevvpn'}
+          onClick={() => setSubTab('localdevvpn')}
+        >
+          LocalDevVPN
         </button>
         <button
           type="button"
@@ -259,6 +279,8 @@ export function OtaTab({
 
       {subTab === 'pairing' && (
         <div className="stack">
+          <LocalDevVpnQuickBar compact onOpenFullPanel={() => setSubTab('localdevvpn')} />
+
           <div className="notice info">
             <ShieldCheck size={19} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
@@ -348,10 +370,11 @@ export function OtaTab({
                       </>
                     ) : (
                       <>
-                        <strong>WireGuard Loopback Gerekli:</strong> Bu dosya yalnızca{' '}
-                        <code>RemotePairing</code> kaydı içeriyor. Aşağıdan resmi{' '}
-                        <strong>Loopback.conf</strong> dosyasını indirip ücretsiz WireGuard
-                        uygulamasına ekleyerek Wi-Fi üzerinden bağlanabilirsin.
+                        <strong>LocalDevVPN / Loopback Gerekli:</strong> Bu dosya yalnızca{' '}
+                        <code>RemotePairing</code> kaydı içeriyor. <strong>LocalDevVPN</strong>{' '}
+                        tünelini açarak (veya <strong>Clash Mi</strong> için <code>Loopback.yaml</code>{' '}
+                        / <strong>WireGuard</strong> için <code>Loopback.conf</code> kullanarak)
+                        Wi-Fi ya da Mobil Veri Modu üzerinden bağlanabilirsin.
                       </>
                     )}
                   </div>
@@ -378,8 +401,8 @@ export function OtaTab({
                     <div className="kv-label">Bağlantı Modu</div>
                     <div className="kv-value">
                       {pairingResult.supportsDirectNoVpn
-                        ? "Doğrudan (VPN'siz) + Loopback"
-                        : 'WireGuard Loopback'}
+                        ? "Doğrudan (VPN'siz) + LocalDevVPN"
+                        : 'LocalDevVPN / Loopback'}
                     </div>
                   </div>
                   {pairingResult.hostCertNotAfter && (
@@ -497,10 +520,16 @@ export function OtaTab({
                   cihazı yeniden başlat (listede görünmüyorsa 3. adımdaki siboot açılınca belirir).
                 </li>
                 <li>
-                  <strong>Ücretsiz App Store Araçlarını İndir:</strong> <strong>a-Shell mini</strong>{' '}
-                  ve (RemotePairing kullanıyorsan) <strong>WireGuard</strong> uygulamasını indir.
-                  Lockdown pairing dosyası çoğu durumda VPN olmadan doğrudan bağlanır.
+                  <strong>Ücretsiz Araçları ve Yerel Tüneli Hazırla:</strong>{' '}
+                  <strong>a-Shell mini</strong>&apos;yi kur. RemotePairing kullanıyorsan{' '}
+                  <strong>LocalDevVPN</strong>&apos;i aç veya <strong>Clash Mi</strong> (
+                  <code>Loopback.yaml</code>) / <strong>WireGuard</strong> (<code>Loopback.conf</code>)
+                  kullan. Lockdown pairing dosyası çoğu durumda VPN olmadan doğrudan bağlanır.
                   <div className="hero-actions" style={{ marginTop: 8 }}>
+                    <a className="btn btn-primary btn-sm" href="localdevvpn://enable?scheme=ashell-mini">
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      LocalDevVPN Aç
+                    </a>
                     <a
                       className="btn btn-secondary btn-sm"
                       href="https://apps.apple.com/app/a-shell-mini/id1543537943"
@@ -510,18 +539,13 @@ export function OtaTab({
                       <ExternalLink size={14} aria-hidden="true" />
                       a-Shell mini
                     </a>
-                    <a
-                      className="btn btn-secondary btn-sm"
-                      href="https://apps.apple.com/app/wireguard/id1441195209"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink size={14} aria-hidden="true" />
-                      WireGuard
+                    <a className="btn btn-soft btn-sm" href="/api/pairing/loopback.yaml">
+                      <Download size={14} aria-hidden="true" />
+                      Loopback.yaml (Clash Mi)
                     </a>
                     <a className="btn btn-soft btn-sm" href="/api/pairing/loopback.conf">
                       <Download size={14} aria-hidden="true" />
-                      Loopback.conf İndir
+                      Loopback.conf (WG)
                     </a>
                   </div>
                 </li>
@@ -562,6 +586,10 @@ export function OtaTab({
               <div className="stack">
                 <ol className="steps-list">
                   <li>
+                    <strong>LocalDevVPN&apos;i Başlat:</strong> Yenileme veya yeni kurulum öncesinde{' '}
+                    <strong>LocalDevVPN</strong> tünelini aç (veya Kestirmeler otomasyonunu kur).
+                  </li>
+                  <li>
                     <strong>SideInstaller</strong> kullanıyorsan yukarıdaki doğrulama sonuçlarından{' '}
                     <strong>&ldquo;SideInstaller&apos;a Tek Tıkla Aktar&rdquo;</strong> butonuyla
                     pairing dosyasını doğrudan uygulamaya gönderebilirsin.
@@ -577,18 +605,28 @@ export function OtaTab({
                     telefonuna kurabilirsin!
                   </li>
                 </ol>
-                {onGoToSources && (
-                  <div className="hero-actions">
+                <div className="hero-actions">
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    onClick={() => setSubTab('localdevvpn')}
+                  >
+                    <ShieldCheck size={15} aria-hidden="true" />
+                    LocalDevVPN Ayarlarını Aç
+                  </button>
+                  {onGoToSources && (
                     <button type="button" className="btn btn-primary" onClick={onGoToSources}>
                       Kaynaklar &amp; Tek Tık .IPA Kurulumuna Git
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </section>
         </div>
       )}
+
+      {subTab === 'localdevvpn' && <LocalDevVpnPanel onNotify={onNotify} />}
 
       {subTab === 'manifest' && (
         <div className="stack">

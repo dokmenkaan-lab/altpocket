@@ -11,6 +11,7 @@ import {
 import type { User } from 'firebase/auth';
 import type { InstallationRecord } from '../types';
 import { buildMobileConfigUrl, getAppIconSrc } from './BrowseTab';
+import { LocalDevVpnQuickBar } from './LocalDevVpnPanel';
 
 interface MyAppsTabProps {
   user: User | null;
@@ -19,6 +20,7 @@ interface MyAppsTabProps {
   onSignIn: () => Promise<void>;
   onDeleteInstallation: (id: string) => Promise<void>;
   onGoToBrowse: () => void;
+  onGoToLocalDevVpn?: () => void;
 }
 
 export function MyAppsTab({
@@ -28,6 +30,7 @@ export function MyAppsTab({
   onSignIn,
   onDeleteInstallation,
   onGoToBrowse,
+  onGoToLocalDevVpn,
 }: MyAppsTabProps) {
   return (
     <div className="stack">
@@ -60,6 +63,8 @@ export function MyAppsTab({
           </a>
         )}
       </div>
+
+      <LocalDevVpnQuickBar compact onOpenFullPanel={onGoToLocalDevVpn} />
 
       {!user ? (
         <div className="card empty-state">

@@ -1058,3 +1058,15 @@ dialog.sheet-dialog::backdrop {
   align-items: center;
 }
 
+.localdevvpn-bar {
+  background: var(--surface);
+  border: 1px solid rgba(0, 125, 130, 0.3);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+

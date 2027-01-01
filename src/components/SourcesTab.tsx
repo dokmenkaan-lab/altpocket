@@ -364,8 +364,8 @@ export function SourcesTab({
                 <div>
                   <h3>Pairing &amp; Cihaz İçi Tek Tık Kurulum</h3>
                   <p>
-                    SideStore, SideInstaller veya a-Shell mini (<code>siboot</code>) ile PC olmadan
-                    doğrudan iPhone&apos;una kur.
+                    Önce <strong>LocalDevVPN</strong>&apos;i açıp SideStore, SideInstaller veya
+                    a-Shell mini (<code>siboot</code>) ile PC olmadan doğrudan iPhone&apos;una kur.
                   </p>
                 </div>
                 <div className="hero-actions">
@@ -382,6 +382,9 @@ export function SourcesTab({
                   >
                     <Smartphone size={15} aria-hidden="true" />
                     SideInstaller ile Kur
+                  </a>
+                  <a className="btn btn-secondary btn-sm" href="localdevvpn://enable?scheme=sidestore">
+                    LocalDevVPN Aç
                   </a>
                   <button
                     type="button"

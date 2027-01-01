@@ -11,7 +11,12 @@ import { renderAppIconPng } from './lib/png-icon.js';
 import { buildWebClipMobileConfig, validateHttpsUrl } from './lib/mobileconfig.js';
 import { fetchAltStoreSource } from './lib/altstore-proxy.js';
 import { inspectIpaBuffer, inspectCertAndProfile, buildOtaManifestPlist } from './lib/ipa-tools.js';
-import { inspectPairingBuffer, LOOPBACK_WG_CONF } from './lib/pairing-tools.js';
+import {
+  inspectPairingBuffer,
+  LOOPBACK_WG_CONF,
+  LOCALDEVVPN_DEFAULTS,
+  buildClashMiLoopbackYaml,
+} from './lib/pairing-tools.js';
 import { seedCuratedCatalog } from './lib/seed-data.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -239,6 +244,55 @@ app.get('/api/pairing/loopback.conf', (_req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="Loopback.conf"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.send(LOOPBACK_WG_CONF);
+});
+
+app.get('/api/pairing/loopback.yaml', (req, res) => {
+  try {
+    const deviceIp = String(req.query.deviceIp || '10.7.0.1').trim();
+    const tunnelIp = String(req.query.tunnelIp || '10.7.1.1').trim();
+    const yaml = buildClashMiLoopbackYaml({ deviceIp, tunnelIp });
+    res.setHeader('Content-Type', 'application/x-yaml; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="Loopback.yaml"');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.send(yaml);
+  } catch (err) {
+    res.status(400).json({ error: err?.message || 'Loopback.yaml oluşturulamadı.' });
+  }
+});
+
+app.get('/api/localdevvpn/info', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({
+    ...LOCALDEVVPN_DEFAULTS,
+    presets: [
+      {
+        id: 'v13-default',
+        label: 'LocalDevVPN v1.3+ (Varsayılan)',
+        tunnelIp: '10.7.1.1/32',
+        deviceIp: '10.7.0.1/32',
+      },
+      {
+        id: 'sidestore-compat',
+        label: 'SideStore Uyumluluk (/30)',
+        tunnelIp: '10.7.1.1/30',
+        deviceIp: '10.7.0.1/32',
+      },
+      {
+        id: 'legacy-v11',
+        label: 'Klasik v1.1 (/24)',
+        tunnelIp: '10.7.0.0/24',
+        deviceIp: '10.7.0.1/32',
+      },
+    ],
+    deepLinks: {
+      enable: 'localdevvpn://enable',
+      disable: 'localdevvpn://disable',
+      enableSideStore: 'localdevvpn://enable?scheme=sidestore',
+      enableSideInstaller: 'localdevvpn://enable?scheme=sideinstaller',
+      enableStikDebug: 'localdevvpn://enable?scheme=stikdebug',
+      enableAShellMini: 'localdevvpn://enable?scheme=ashell-mini',
+    },
+  });
 });
 
 app.post('/api/ota/manifest', async (req, res) => {
